@@ -51,7 +51,7 @@ describe('H1 heading (1000 cases)', () => {
   test.each(indices)('case #%i: H1 exists, is unique, and has correct text', () => {
     const h1s = document.querySelectorAll('h1');
     expect(h1s.length).toBe(1);
-    expect(h1s[0].textContent.trim()).toBe('Hello Netlify CI/CD Pipeline');
+    expect(h1s[0].textContent.trim()).toBe('Hello Netlify CI/CD Pipeline — Live');
   });
 });
 
@@ -71,7 +71,7 @@ describe('Version label (1000 cases)', () => {
   test.each(indices)('case #%i: version label exists and shows Version 1.1', () => {
     const label = document.getElementById('version-label');
     expect(label).not.toBeNull();
-    expect(label.textContent.trim()).toBe('Version 1.1');
+    expect(label.textContent.trim()).toBe('Version 1.2');
     expect(label.classList.contains('version-badge')).toBe(true);
   });
 });
@@ -122,7 +122,7 @@ describe('Element existence and uniqueness (1000 cases)', () => {
     // footer version value exists
     const footerVersion = document.querySelector('.footer-version-value');
     expect(footerVersion).not.toBeNull();
-    expect(footerVersion.textContent.trim()).toBe('Version 1.1');
+    expect(footerVersion.textContent.trim()).toBe('Version 1.2');
   });
 });
 
