@@ -1,0 +1,64 @@
+name: CI/CD Pipeline
+
+# Trigger the workflow on pushes to main and on pull requests targeting main.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  # Job 1: Install dependencies and run the test suite.
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+
+    steps:
+      # Check out the repository code so the workflow can access it.
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Install Node.js (LTS) and enable npm dependency caching for faster runs.
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+
+      # Install dependencies using a clean, reproducible CI install.
+      - name: Install dependencies
+        run: npm ci
+
+      # Run the Jest test suite. The workflow fails if any test fails.
+      - name: Run tests
+        run: npm test
+
+  # Job 2: Deploy to Netlify after tests pass (only on pushes to main).
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    needs: test
+    # Only deploy on direct pushes to main (not on pull requests).
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      # Check out the repository code for deployment.
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Install Node.js (LTS) for the Netlify CLI runtime.
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+
+      # Deploy the static site to Netlify production using the Netlify CLI.
+      # Credentials are read from GitHub Actions secrets and never hardcoded.
+      - name: Deploy to Netlify
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: npx netlify-cli deploy --prod --dir=. --site="$NETLIFY_SITE_ID" --auth="$NETLIFY_AUTH_TOKEN"

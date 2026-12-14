@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="A minimal static website demonstrating automated CI/CD with GitHub Actions and Netlify.">
+  <title>Hello Netlify CI/CD</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand" aria-label="Site brand">
+        <span class="brand-mark" aria-hidden="true">&#9670;</span>
+        <span class="brand-name">Netlify CI/CD</span>
+      </div>
+      <nav class="site-nav" aria-label="Primary navigation">
+        <a href="#about">About</a>
+        <a href="#pipeline">Pipeline</a>
+        <a href="#status">Status</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" id="about">
+      <div class="container hero-inner">
+        <p class="eyebrow">Automated Deployment Demo</p>
+        <h1 class="hero-title">Hello Netlify CI/CD</h1>
+        <p class="hero-description">
+          This project demonstrates a fully automated CI/CD pipeline that builds, tests, and deploys
+          a static website using GitHub Actions and Netlify. Every push to the main branch triggers
+          automated tests and, on success, a production deployment.
+        </p>
+        <div class="hero-meta">
+          <span class="version-badge" id="version-label">Version 1.0</span>
+          <span class="meta-note">Deployed automatically on every successful push</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="features" id="pipeline" aria-labelledby="features-heading">
+      <div class="container">
+        <p class="section-eyebrow">How it works</p>
+        <h2 class="section-title" id="features-heading">A simple, reliable pipeline</h2>
+        <div class="feature-grid">
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">1</div>
+            <h3 class="feature-title">Push</h3>
+            <p class="feature-text">Commit your changes and push to the main branch on GitHub.</p>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">2</div>
+            <h3 class="feature-title">Test</h3>
+            <p class="feature-text">GitHub Actions runs the full Jest test suite automatically on every push.</p>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">3</div>
+            <h3 class="feature-title">Deploy</h3>
+            <p class="feature-text">When tests pass, Netlify CLI publishes the site to production instantly.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="status" id="status" aria-labelledby="status-heading">
+      <div class="container status-inner">
+        <div>
+          <p class="section-eyebrow">Deployment status</p>
+          <h2 class="section-title" id="status-heading">Ready for production</h2>
+          <p class="status-text">
+            This page is served as a static site on Netlify's global CDN. The workflow below
+            keeps every release tested and traceable.
+          </p>
+        </div>
+        <div class="status-card" aria-label="Pipeline summary">
+          <ul class="status-list">
+            <li class="status-item"><span class="status-dot" aria-hidden="true"></span><span class="status-label">Source</span><span class="status-value">GitHub</span></li>
+            <li class="status-item"><span class="status-dot" aria-hidden="true"></span><span class="status-label">CI/CD</span><span class="status-value">GitHub Actions</span></li>
+            <li class="status-item"><span class="status-dot" aria-hidden="true"></span><span class="status-label">Hosting</span><span class="status-value">Netlify</span></li>
+            <li class="status-item"><span class="status-dot" aria-hidden="true"></span><span class="status-label">Tests</span><span class="status-value">Jest (10,000)</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p class="footer-copy">&copy; 2026 Netlify CI/CD Project. Built with HTML, CSS, and automated deployments.</p>
+      <p class="footer-version">Current release: <span class="footer-version-value">Version 1.0</span></p>
+    </div>
+  </footer>
+</body>
+</html>

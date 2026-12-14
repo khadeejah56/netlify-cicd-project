@@ -1,0 +1,13 @@
+{
+  "name": "netlify-cicd-project",
+  "version": "1.0.0",
+  "description": "A minimal static website with automated CI/CD using GitHub Actions and Netlify.",
+  "private": true,
+  "scripts": {
+    "test": "jest --runInBand"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "jest-environment-jsdom": "^29.7.0"
+  }
+}
