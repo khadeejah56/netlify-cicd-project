@@ -5,7 +5,8 @@ A minimal, professional static website with a fully automated CI/CD pipeline usi
 ## Live Links
 
 - **Public GitHub repository:** https://github.com/khadeejah56/netlify-cicd-project
-- **Live Netlify website:** _(to be added after Netlify is configured and the first deployment succeeds)_
+- **Live Netlify website:** https://khadeejah56-netlify-cicd.netlify.app
+- **Latest successful workflow run:** https://github.com/khadeejah56/netlify-cicd-project/actions/runs/49380442580
 
 ## Technology Stack
 
