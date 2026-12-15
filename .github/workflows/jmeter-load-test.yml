@@ -1,0 +1,71 @@
+name: JMeter Load Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: 'Base URL to test'
+        required: true
+        default: 'https://khadeejah56-netlify-cicd.netlify.app/'
+      users:
+        description: 'Number of concurrent users'
+        required: true
+        default: '10'
+      ramp_up:
+        description: 'Ramp-up time in seconds'
+        required: true
+        default: '30'
+      duration:
+        description: 'Test duration in seconds'
+        required: true
+        default: '60'
+
+jobs:
+  load-test:
+    name: Run JMeter load test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install JMeter
+        run: sudo apt-get update && sudo apt-get install --yes jmeter
+
+      - name: Parse target URL
+        id: target
+        env:
+          TARGET_URL: ${{ inputs.target_url }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from urllib.parse import urlparse
+
+          parsed = urlparse(os.environ['TARGET_URL'])
+          if parsed.scheme not in ('http', 'https') or not parsed.netloc:
+              raise SystemExit('target_url must be a complete http(s) URL')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              output.write(f"protocol={parsed.scheme}\n")
+              output.write(f"host={parsed.hostname}\n")
+              output.write(f"path={parsed.path or '/'}\n")
+          PY
+
+      - name: Execute JMeter test
+        run: >-
+          jmeter -n
+          -t jmeter/netlify-load-test.jmx
+          -Jtarget_protocol=${{ steps.target.outputs.protocol }}
+          -Jtarget_host=${{ steps.target.outputs.host }}
+          -Jtarget_path=${{ steps.target.outputs.path }}
+          -Jthreads=${{ inputs.users }}
+          -Jramp_up=${{ inputs.ramp_up }}
+          -Jscheduler=true
+          -Jduration=${{ inputs.duration }}
+          -l jmeter/results.jtl
+          -e -o jmeter/report
+
+      - name: Upload JMeter report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jmeter-report
+          path: jmeter/report

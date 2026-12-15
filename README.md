@@ -30,9 +30,12 @@ netlify-cicd-project/
 ├── README.md                   # Project documentation
 ├── tests/
 │   └── index.test.js           # 10,000 programmatically generated Jest tests
+├── jmeter/
+│   └── netlify-load-test.jmx   # Configurable JMeter load-test plan
 └── .github/
     └── workflows/
-        └── deploy.yml          # GitHub Actions CI/CD workflow
+        ├── deploy.yml          # GitHub Actions CI/CD workflow
+        └── jmeter-load-test.yml # Manually triggered JMeter load test
 ```
 
 ## Prerequisites
@@ -64,7 +67,7 @@ npm test
 
 The test suite contains **10,000 programmatically generated test cases** (created with `test.each` loops across 10 categories × 1,000 cases). The tests verify:
 
-- HTML document title
+- HTML document title (case-insensitive match with the visible brand name)
 - H1 heading text
 - Description paragraph content
 - Version label presence and value
@@ -76,6 +79,18 @@ The test suite contains **10,000 programmatically generated test cases** (create
 - CSS file content and key selectors
 
 The command exits with a non-zero status if any test fails.
+
+## JMeter Load Test
+
+The JMeter plan in `jmeter/netlify-load-test.jmx` tests the deployed homepage and verifies a successful HTTP response. Run it from the repository root with JMeter installed:
+
+```bash
+jmeter -n -t jmeter/netlify-load-test.jmx \
+  -Jthreads=10 -Jramp_up=30 -Jscheduler=true -Jduration=60 \
+  -l jmeter/results.jtl -e -o jmeter/report
+```
+
+You can override the target with `-Jtarget_host`, `-Jtarget_protocol`, and `-Jtarget_path`. GitHub Actions also provides a **JMeter Load Test** workflow under **Actions → Run workflow**, with inputs for the target URL, users, ramp-up time, and duration. This is load testing; Netlify provides the production CDN/load distribution, while this repository does not run its own infrastructure load balancer.
 
 ## Netlify Configuration
 
@@ -176,6 +191,8 @@ git add index.html tests/index.test.js README.md
 git commit -m "Bump to Version 1.1 and update heading"
 git push origin main    # triggers CI/CD automatically
 ```
+
+Title-only edits (for example `Hello` → `hello`) need no test change: the title test compares the `<title>` with the visible `.brand-name` case-insensitively. For any other content change, edit `index.html`, run `npm test` until it is green, then commit and push; the passing Test job automatically triggers the Netlify deploy.
 
 ## Security Notes
 
