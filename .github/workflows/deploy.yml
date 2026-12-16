@@ -109,14 +109,24 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install Apache JMeter
+      - name: Install Apache JMeter 5.6.3
         run: |
           sudo apt-get update
-          sudo apt-get install -y jmeter
+          sudo apt-get install -y wget
+          JMETER_VERSION="5.6.3"
+          JMETER_DIR="apache-jmeter-${JMETER_VERSION}"
+          ARCHIVE="${JMETER_DIR}.tgz"
+          BASE_URL="https://archive.apache.org/dist/jmeter/binaries"
+          wget -q "${BASE_URL}/${ARCHIVE}" -O "/tmp/${ARCHIVE}"
+          wget -q "${BASE_URL}/${ARCHIVE}.sha512" -O "/tmp/${ARCHIVE}.sha512"
+          cd /tmp
+          sha512sum -c "${ARCHIVE}.sha512"
+          tar -xzf "/tmp/${ARCHIVE}" -C "$HOME"
+          echo "$HOME/${JMETER_DIR}/bin" >> "$GITHUB_PATH"
 
       - name: Verify JMeter installation
         run: |
-          jmeter --version | head -n 5
+          jmeter --version | head -n 10
 
       - name: Prepare JMeter output directory
         run: |
