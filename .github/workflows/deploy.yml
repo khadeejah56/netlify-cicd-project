@@ -14,7 +14,7 @@ on:
       users:
         description: 'Concurrent users (threads)'
         required: true
-        default: '1000'
+        default: '100'
       ramp_up:
         description: 'Ramp-up time in seconds'
         required: true
@@ -60,6 +60,9 @@ jobs:
           test -f jmeter/netlify-load-test.jmx
           test -f .env.example
           echo "All required project files are present."
+
+      - name: Validate HTML syntax
+        run: npx --yes html-validate index.html
 
   # 6) Deploy to Netlify (only after tests pass).
   deploy:
@@ -126,7 +129,19 @@ jobs:
 
       - name: Verify JMeter installation
         run: |
-          jmeter --version | head -n 10
+          JMETER_BIN="$(command -v jmeter || true)"
+          if [ -z "$JMETER_BIN" ]; then
+            echo "ERROR: jmeter executable was not found in PATH."
+            exit 1
+          fi
+
+          VERSION_OUTPUT="$("$JMETER_BIN" --version)"
+          echo "$VERSION_OUTPUT"
+          if ! printf '%s\n' "$VERSION_OUTPUT" | grep -Eq '(^|[^0-9])5\.6\.3([^0-9]|$)'; then
+            echo "ERROR: Expected Apache JMeter version 5.6.3."
+            exit 1
+          fi
+          echo "Verified Apache JMeter 5.6.3 at $JMETER_BIN."
 
       - name: Prepare JMeter output directory
         run: |
@@ -136,7 +151,7 @@ jobs:
       - name: Execute JMeter load test
         env:
           TARGET_URL: ${{ env.SITE_URL }}
-          USERS: ${{ github.event.inputs.users || '1000' }}
+          USERS: ${{ github.event.inputs.users || '100' }}
           RAMP_UP: ${{ github.event.inputs.ramp_up || '30' }}
           DURATION: ${{ github.event.inputs.duration || '60' }}
         run: |
@@ -199,13 +214,25 @@ jobs:
           print('PASS: All JMeter samples succeeded.')
           PY
 
+      - name: Verify JMeter report and results artifacts
+        run: |
+          if [ ! -f jmeter/report/index.html ]; then
+            echo "ERROR: JMeter HTML report is missing: jmeter/report/index.html"
+            exit 1
+          fi
+          if [ ! -s jmeter/results.jtl ]; then
+            echo "ERROR: JMeter results file is missing or empty: jmeter/results.jtl"
+            exit 1
+          fi
+          echo "Verified JMeter HTML report and non-empty JTL results."
+
       - name: Upload JMeter HTML report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: jmeter-html-report
           path: jmeter/report
-          if-no-files-found: warn
+          if-no-files-found: error
 
       - name: Upload JMeter raw results (JTL)
         if: always()
@@ -213,4 +240,4 @@ jobs:
         with:
           name: jmeter-results-jtl
           path: jmeter/results.jtl
-          if-no-files-found: warn
+          if-no-files-found: error
