@@ -1,205 +1,176 @@
 # Netlify CI/CD Project
 
-A minimal, professional static website with a fully automated CI/CD pipeline using **GitHub Actions** and **Netlify**. Every push to `main` runs a Jest test suite (10,000 programmatically generated test cases) and, on success, deploys the site to Netlify production automatically.
+A minimal static website with an automated CI/CD pipeline using **GitHub Actions** and **Netlify**. On every push to `main` (or manual run), the pipeline runs tests, deploys to Netlify, then runs an Apache JMeter load test against the live site and uploads performance reports.
 
-## Live Links
+## Live Website
 
-- **Public GitHub repository:** https://github.com/khadeejah56/netlify-cicd-project
-- **Live Netlify website:** https://khadeejah56-netlify-cicd.netlify.app
-- **Latest successful workflow run:** https://github.com/khadeejah56/netlify-cicd-project/actions/runs/49380442580
+- **Netlify (live):** https://khadeejah56-netlify-cicd.netlify.app/
+- **GitHub repo:** https://github.com/khadeejah56/netlify-cicd-project
 
-## Technology Stack
+## Technologies Used
 
-- **Frontend:** HTML5, CSS3 (no frameworks)
-- **Testing:** Node.js (LTS), Jest 29, jsdom
-- **CI/CD:** GitHub Actions
-- **Hosting:** Netlify (production deploy via Netlify CLI)
-- **Version control:** Git + GitHub
+- HTML5, CSS3 (static site)
+- Node.js + Jest (tests)
+- GitHub Actions (CI/CD)
+- Netlify CLI / Netlify hosting (deployment)
+- Apache JMeter (load testing)
 
 ## Project Structure
 
 ```text
-netlify-cicd-project/
-├── index.html                  # Main static page
-├── styles.css                  # External stylesheet
-├── package.json                # Project metadata and scripts
-├── package-lock.json           # Locked dependency versions
-├── jest.config.js              # Jest configuration
-├── netlify.toml                # Netlify build/publish configuration
-├── .gitignore                  # Ignored files (node_modules, .env, .netlify)
-├── README.md                   # Project documentation
-├── tests/
-│   └── index.test.js           # 10,000 programmatically generated Jest tests
+project/
+├── .github/
+│   └── workflows/
+│       └── deploy.yml            # CI/CD + Netlify deploy + JMeter
 ├── jmeter/
-│   └── netlify-load-test.jmx   # Configurable JMeter load-test plan
-└── .github/
-    └── workflows/
-        ├── deploy.yml          # GitHub Actions CI/CD workflow
-        └── jmeter-load-test.yml # Manually triggered JMeter load test
+│   └── netlify-load-test.jmx     # JMeter test plan (Thread Group + HTTP Request)
+├── tests/
+│   └── index.test.js             # Jest tests
+├── index.html
+├── styles.css
+├── netlify.toml
+├── .env.example                  # Variable names only (no real secrets)
+├── .gitignore
+├── jest.config.js
+├── package.json
+├── package-lock.json
+└── README.md
 ```
 
-## Prerequisites
-
-- [Node.js](https://nodejs.org/) (LTS recommended) and npm
-- Git
-- A GitHub account
-- A Netlify account
-
-## Installation
-
-Clone the repository and install dependencies:
+## Local Setup
 
 ```bash
 git clone https://github.com/khadeejah56/netlify-cicd-project.git
 cd netlify-cicd-project
 npm ci
-```
-
-> Use `npm ci` for a clean, reproducible install from `package-lock.json`. Use `npm install` if you are updating dependencies.
-
-## Running the Tests
-
-Execute the full Jest test suite:
-
-```bash
 npm test
 ```
 
-The test suite contains **10,000 programmatically generated test cases** (created with `test.each` loops across 10 categories × 1,000 cases). The tests verify:
+Open `index.html` in a browser (or run `npx serve .`) to view the site locally.
 
-- HTML document title (case-insensitive match with the visible brand name)
-- H1 heading text
-- Description paragraph content
-- Version label presence and value
-- CSS stylesheet reference
-- HTML document structure (html/head/body)
-- Required meta attributes (charset, viewport, description, lang)
-- Element existence and uniqueness
-- Correct HTML semantics (header/nav/main/section/footer/hierarchy)
-- CSS file content and key selectors
+## Netlify Deployment Configuration
 
-The command exits with a non-zero status if any test fails.
+This project deploys to Netlify using the Netlify CLI inside GitHub Actions.
 
-## JMeter Load Test
+- `netlify.toml` publishes the static site from the project root (`publish = "."`).
+- The workflow deploys to production with:
+  ```bash
+  npx --yes netlify-cli deploy --prod --dir=. --site="$NETLIFY_SITE_ID" --auth="$NETLIFY_AUTH_TOKEN"
+  ```
+- The live site configured for this project: `https://khadeejah56-netlify-cicd.netlify.app/`
 
-The JMeter plan in `jmeter/netlify-load-test.jmx` tests the deployed homepage and verifies a successful HTTP response. Run it from the repository root with JMeter installed:
+### Netlify values you need
+1. **NETLIFY_AUTH_TOKEN** (Personal access token)  
+   Netlify -> **User settings** -> **Applications** -> **Personal access tokens** -> New access token
+2. **NETLIFY_SITE_ID** (Site/API ID)  
+   Netlify -> your site -> **Site configuration** -> **Site details** -> **Site ID**
 
-```bash
-jmeter -n -t jmeter/netlify-load-test.jmx \
-  -Jthreads=10 -Jramp_up=30 -Jscheduler=true -Jduration=60 \
-  -l jmeter/results.jtl -e -o jmeter/report
-```
+## GitHub Secrets Configuration (Required)
 
-You can override the target with `-Jtarget_host`, `-Jtarget_protocol`, and `-Jtarget_path`. GitHub Actions also provides a **JMeter Load Test** workflow under **Actions → Run workflow**, with inputs for the target URL, users, ramp-up time, and duration. This is load testing; Netlify provides the production CDN/load distribution, while this repository does not run its own infrastructure load balancer.
+Add secrets here:
+**GitHub Repository -> Settings -> Secrets and variables -> Actions -> New repository secret**
 
-## Netlify Configuration
+| Secret name | Required | Value |
+|---|---:|---|
+| `NETLIFY_AUTH_TOKEN` | Yes | Your Netlify personal access token |
+| `NETLIFY_SITE_ID` | Yes | Your Netlify site ID (API ID) |
 
-This project includes a `netlify.toml` that tells Netlify what to publish:
+Optional (only if your setup requires them): `NETLIFY_ACCOUNT_ID`, `NETLIFY_PROJECT_ID` (names are listed in `.env.example`).
 
-```toml
-[build]
-  publish = "."
-```
-
-### Option A: Import the GitHub repo in Netlify (recommended for this project)
-
-1. Log in to [Netlify](https://app.netlify.com/).
-2. Click **Add new site** → **Import an existing project**.
-3. Choose **GitHub** and authorize Netlify to access your repositories.
-4. Select the `khadeejah56/netlify-cicd-project` repository.
-5. For build settings:
-   - **Build command:** leave empty (or `npm test` if you want Netlify-side builds; this project deploys via GitHub Actions)
-   - **Publish directory:** `.`
-6. Click **Deploy site** (the first deploy may be manual; subsequent production deploys are handled by GitHub Actions).
-7. Note your **Site ID** and create a **Personal Access Token** for GitHub Actions (see below).
-
-### Option B: Netlify CLI (manual)
-
-```bash
-npm install -g netlify-cli
-netlify login
-netlify init   # or: netlify sites:create
-netlify deploy --prod --dir=.
-```
-
-## GitHub Secrets Configuration
-
-The GitHub Actions workflow deploys to Netlify using two secrets. Add them here:
-
-**GitHub Repository → Settings → Secrets and variables → Actions → New repository secret**
-
-| Secret name | Where to get it | Notes |
-|---|---|---|
-| `NETLIFY_AUTH_TOKEN` | Netlify → **User settings** → **Applications** → **Personal access tokens** → *New access token* | Treat this like a password. Never commit it. |
-| `NETLIFY_SITE_ID` | Netlify → your site → **Site configuration** → **Site details** → *Site ID* (also called “API ID”) | Identifies which Netlify site to deploy to. |
-
-Steps in detail:
-
-1. Go to https://github.com/khadeejah56/netlify-cicd-project/settings/secrets/actions
-2. Click **New repository secret**.
-3. Name: `NETLIFY_AUTH_TOKEN` — paste the token you generated in Netlify. Save.
-4. Click **New repository secret** again.
-5. Name: `NETLIFY_SITE_ID` — paste your site's Site ID from Netlify. Save.
+### Security rules
+- Never hardcode tokens/passwords in code or YAML.
+- Never commit real credentials. `.env` is ignored by git (`.env.example` contains names only).
+- The workflow reads secrets via `${{ secrets.NETLIFY_AUTH_TOKEN }}` and `${{ secrets.NETLIFY_SITE_ID }}` and does not print them.
 
 ## CI/CD Workflow (GitHub Actions)
 
 Workflow file: `.github/workflows/deploy.yml`
 
 ### Triggers
-- **push** to `main`
-- **pull_request** targeting `main`
+- **Automatic:** push to `main`
+- **Manual:** `workflow_dispatch` (Actions tab -> Run workflow) with configurable JMeter inputs
 
-### Jobs
+### Stages / Jobs (with dependencies)
+1. **Test and Validate** (`test`)
+   - Checkout repository
+   - Set up Node.js
+   - Install dependencies (`npm ci`)
+   - Run project tests (`npm test`)
+   - Validate required HTML/project files
+2. **Deploy to Netlify** (`deploy`, needs `test`)
+   - Runs only after tests pass
+   - Deploys production site to Netlify using GitHub Secrets
+3. **JMeter Load Test** (`jmeter-load-test`, needs `deploy`)
+   - Runs only after successful deployment
+   - Installs Java + Apache JMeter
+   - Runs `jmeter/netlify-load-test.jmx` against the live Netlify URL
+   - Generates JTL results + HTML performance report
+   - Checks results and fails the job on failed samples
+   - Uploads report/results as GitHub Actions artifacts
 
-#### 1. `test`
-- Runs on `ubuntu-latest`.
-- Checks out the code (`actions/checkout@v4`).
-- Sets up Node.js LTS with npm caching (`actions/setup-node@v4`).
-- Installs dependencies with `npm ci`.
-- Runs `npm test`. **The workflow fails if any test fails.**
+## Apache JMeter Load Testing
 
-#### 2. `deploy`
-- Runs **only after** the `test` job succeeds (`needs: test`).
-- Runs **only on pushes to `main`** (not on pull requests).
-- Checks out the code and sets up Node.js.
-- Deploys to Netlify production using:
-  ```bash
-  npx netlify-cli deploy --prod --dir=. --site="$NETLIFY_SITE_ID" --auth="$NETLIFY_AUTH_TOKEN"
-  ```
-- Credentials are passed via GitHub Secrets (`NETLIFY_AUTH_TOKEN`, `NETLIFY_SITE_ID`) and are never printed or committed.
+Test plan: `jmeter/netlify-load-test.jmx` (contains a Thread Group and HTTP Request sampler).
 
-## How Automatic Deployment Works
+### What the test does
+- Sends HTTP GET requests to the deployed Netlify homepage
+- Configurable parameters:
+  - Concurrent users (threads): **1000**
+  - Ramp-up time: **30 seconds**
+  - Test duration: **60 seconds** (default)
+- Assertions (performance/functional checks):
+  - HTTP response code is `200`
+  - Response contains `Hello Netlify CI/CD Pipeline`
+  - Response time is under `3000 ms`
 
-1. You make a change locally (e.g., update the heading or version label).
+### Reports generated
+- `jmeter/results.jtl` (raw results)
+- `jmeter/report/` (HTML performance report dashboard)
+
+### How to run the workflow manually
+1. GitHub repo -> **Actions**
+2. Select **CI/CD Pipeline**
+3. Click **Run workflow**
+4. Enter (or keep defaults): target URL, users=1000, ramp-up=30, duration=60
+5. Click **Run workflow**
+
+### How to view JMeter HTML reports
+1. Open the workflow run in GitHub Actions
+2. Open the **JMeter Load Test** job (logs show pass/fail summary)
+3. Download artifacts from the run page:
+   - `jmeter-html-report` (extract and open `index.html`)
+   - `jmeter-results-jtl` (raw JTL)
+
+### Run JMeter locally (optional)
+Requires Java and Apache JMeter installed.
+```bash
+rm -rf jmeter/report jmeter/results.jtl
+mkdir -p jmeter/report
+jmeter -n -t jmeter/netlify-load-test.jmx \
+  -Jtarget_protocol=https \
+  -Jtarget_host=khadeejah56-netlify-cicd.netlify.app \
+  -Jtarget_path=/ \
+  -Jthreads=1000 -Jramp_up=30 -Jduration=60 \
+  -l jmeter/results.jtl -e -o jmeter/report
+```
+Open `jmeter/report/index.html` for the HTML report.
+
+## How to Demonstrate Automatic HTML Update (Evaluation)
+
+1. Edit `index.html` (change the `<h1>` text).
 2. Commit and push to `main`:
    ```bash
-   git add .
-   git commit -m "Update heading and version"
+   git add index.html
+   git commit -m "Update homepage text for demo"
    git push origin main
    ```
-3. GitHub Actions automatically starts the workflow.
-4. The **Test** job runs the 10,000 Jest tests.
-5. If tests pass, the **Deploy** job publishes the site to Netlify.
-6. The live Netlify URL reflects the new version within moments.
+3. In GitHub Actions, show the **CI/CD Pipeline** run: Test -> Deploy -> JMeter all green.
+4. Refresh https://khadeejah56-netlify-cicd.netlify.app/ and show the updated text.
 
-## Making a Visible Update (example)
+> If you change text that Jest expects (like the exact `<h1>`/version), update the matching expectation in `tests/index.test.js` and run `npm test` before pushing.
 
-```bash
-# edit index.html (e.g., change heading and version to 1.1)
-npm test                # confirm tests still pass locally
-git add index.html tests/index.test.js README.md
-git commit -m "Bump to Version 1.1 and update heading"
-git push origin main    # triggers CI/CD automatically
-```
+## Troubleshooting
 
-Title-only edits (for example `Hello` → `hello`) need no test change: the title test compares the `<title>` with the visible `.brand-name` case-insensitively. For any other content change, edit `index.html`, run `npm test` until it is green, then commit and push; the passing Test job automatically triggers the Netlify deploy.
-
-## Security Notes
-
-- Never commit `.env`, `node_modules/`, or `.netlify/` (covered by `.gitignore`).
-- Never hardcode tokens or secrets in source files or workflow logs.
-- Store deployment credentials only in GitHub Actions Secrets.
-
-## License
-
-This project is provided for educational/demonstration purposes.
+- **Deploy fails (missing secrets):** add `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID` in GitHub Actions secrets.
+- **JMeter fails:** check the live URL is reachable and returns the expected heading; download the JMeter artifact for details.
+- **Tests fail after content edit:** update `tests/index.test.js` to match the intended content.

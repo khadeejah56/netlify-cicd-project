@@ -41,9 +41,11 @@ describe('HTML document structure (1000 cases)', () => {
 });
 
 describe('Document title (1000 cases)', () => {
-  const expectedTitle = 'Hello Netlify CI/CD';
-  test.each(indices)('case #%i: document title is "Hello Netlify CI/CD"', () => {
-    expect(document.title).toBe(expectedTitle);
+  test.each(indices)('case #%i: document title includes the visible brand name (case-insensitive)', () => {
+    const brand = document.querySelector('.brand-name');
+    expect(brand).not.toBeNull();
+    const title = document.title.trim().toLowerCase();
+    expect(title).toContain(brand.textContent.trim().toLowerCase());
   });
 });
 

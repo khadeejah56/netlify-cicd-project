@@ -1,2 +1,11 @@
 [build]
   publish = "."
+  command = "echo 'No build step required - static site'"
+
+# Basic security/serving headers (optional but professional)
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "SAMEORIGIN"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"

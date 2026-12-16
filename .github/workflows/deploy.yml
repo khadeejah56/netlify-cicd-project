@@ -1,64 +1,206 @@
 name: CI/CD Pipeline
 
-# Trigger the workflow on pushes to main and on pull requests targeting main.
+# Runs automatically on push to main, and can also be run manually.
 on:
   push:
     branches:
       - main
-  pull_request:
-    branches:
-      - main
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: 'Live Netlify URL to load test'
+        required: true
+        default: 'https://khadeejah56-netlify-cicd.netlify.app/'
+      users:
+        description: 'Concurrent users (threads)'
+        required: true
+        default: '1000'
+      ramp_up:
+        description: 'Ramp-up time in seconds'
+        required: true
+        default: '30'
+      duration:
+        description: 'Test duration in seconds'
+        required: true
+        default: '60'
+
+env:
+  # Deployed/live site URL used for post-deploy JMeter load testing.
+  SITE_URL: ${{ github.event.inputs.target_url || vars.NETLIFY_SITE_URL || 'https://khadeejah56-netlify-cicd.netlify.app/' }}
 
 jobs:
-  # Job 1: Install dependencies and run the test suite.
+  # 1-5) Validate the project before deployment.
   test:
-    name: Test
+    name: Test and Validate
     runs-on: ubuntu-latest
 
     steps:
-      # Check out the repository code so the workflow can access it.
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # Install Node.js (LTS) and enable npm dependency caching for faster runs.
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 'lts/*'
           cache: 'npm'
 
-      # Install dependencies using a clean, reproducible CI install.
       - name: Install dependencies
         run: npm ci
 
-      # Run the Jest test suite. The workflow fails if any test fails.
-      - name: Run tests
+      - name: Run project tests
         run: npm test
 
-  # Job 2: Deploy to Netlify after tests pass (only on pushes to main).
+      - name: Validate HTML/project files
+        run: |
+          echo "Validating required project files..."
+          test -f index.html
+          test -f styles.css
+          test -f netlify.toml
+          test -f package.json
+          test -f jmeter/netlify-load-test.jmx
+          test -f .env.example
+          echo "All required project files are present."
+
+  # 6) Deploy to Netlify (only after tests pass).
   deploy:
-    name: Deploy
+    name: Deploy to Netlify
     runs-on: ubuntu-latest
     needs: test
-    # Only deploy on direct pushes to main (not on pull requests).
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Deploy on push to main, or when manually triggered.
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
 
     steps:
-      # Check out the repository code for deployment.
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # Install Node.js (LTS) for the Netlify CLI runtime.
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 'lts/*'
           cache: 'npm'
 
-      # Deploy the static site to Netlify production using the Netlify CLI.
-      # Credentials are read from GitHub Actions secrets and never hardcoded.
-      - name: Deploy to Netlify
+      - name: Deploy to Netlify (production)
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
           NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
-        run: npx netlify-cli deploy --prod --dir=. --site="$NETLIFY_SITE_ID" --auth="$NETLIFY_AUTH_TOKEN"
+        run: |
+          if [ -z "$NETLIFY_AUTH_TOKEN" ] || [ -z "$NETLIFY_SITE_ID" ]; then
+            echo "ERROR: Missing NETLIFY_AUTH_TOKEN or NETLIFY_SITE_ID."
+            echo "Add them in GitHub: Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          echo "Deploying production site to Netlify..."
+          npx --yes netlify-cli deploy --prod --dir=. --site="$NETLIFY_SITE_ID" --auth="$NETLIFY_AUTH_TOKEN" --message "GitHub Actions deploy ${GITHUB_SHA}"
+
+  # 7-9) Run JMeter load test after successful deployment and upload reports.
+  jmeter-load-test:
+    name: JMeter Load Test
+    runs-on: ubuntu-latest
+    needs: deploy
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java (required by JMeter)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install Apache JMeter
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y jmeter
+
+      - name: Verify JMeter installation
+        run: |
+          jmeter --version | head -n 5
+
+      - name: Prepare JMeter output directory
+        run: |
+          rm -rf jmeter/report jmeter/results.jtl
+          mkdir -p jmeter/report
+
+      - name: Execute JMeter load test
+        env:
+          TARGET_URL: ${{ env.SITE_URL }}
+          USERS: ${{ github.event.inputs.users || '1000' }}
+          RAMP_UP: ${{ github.event.inputs.ramp_up || '30' }}
+          DURATION: ${{ github.event.inputs.duration || '60' }}
+        run: |
+          echo "Running JMeter load test"
+          echo "Target URL: $TARGET_URL"
+          echo "Concurrent users: $USERS"
+          echo "Ramp-up (seconds): $RAMP_UP"
+          echo "Duration (seconds): $DURATION"
+
+          TARGET_PROTOCOL=$(python3 -c "from urllib.parse import urlparse; import os; u=urlparse(os.environ['TARGET_URL']); print(u.scheme or 'https')")
+          TARGET_HOST=$(python3 -c "from urllib.parse import urlparse; import os; u=urlparse(os.environ['TARGET_URL']); print(u.hostname or '')")
+          TARGET_PATH=$(python3 -c "from urllib.parse import urlparse; import os; u=urlparse(os.environ['TARGET_URL']); print(u.path or '/')")
+
+          if [ -z "$TARGET_HOST" ]; then
+            echo "ERROR: Invalid TARGET_URL: $TARGET_URL"
+            exit 1
+          fi
+
+          jmeter -n \
+            -t jmeter/netlify-load-test.jmx \
+            -Jtarget_protocol="$TARGET_PROTOCOL" \
+            -Jtarget_host="$TARGET_HOST" \
+            -Jtarget_path="$TARGET_PATH" \
+            -Jthreads="$USERS" \
+            -Jramp_up="$RAMP_UP" \
+            -Jduration="$DURATION" \
+            -l jmeter/results.jtl \
+            -e -o jmeter/report
+
+      - name: Check JMeter results for failures
+        run: |
+          python3 - <<'PY'
+          import csv, sys, os
+
+          path = 'jmeter/results.jtl'
+          if not os.path.exists(path):
+              print('ERROR: JMeter results file not found:', path)
+              sys.exit(1)
+
+          total = 0
+          failures = 0
+          with open(path, newline='', encoding='utf-8') as f:
+              reader = csv.DictReader(f)
+              for row in reader:
+                  total += 1
+                  if str(row.get('success', '')).lower() != 'true':
+                      failures += 1
+                      print('Failed sample:', row.get('label'), row.get('responseCode'), row.get('failureMessage'))
+
+          print(f'Total samples: {total}')
+          print(f'Failed samples: {failures}')
+
+          if total == 0:
+              print('ERROR: No samples were recorded.')
+              sys.exit(1)
+          if failures > 0:
+              print('ERROR: Performance/load test failures detected.')
+              sys.exit(1)
+
+          print('PASS: All JMeter samples succeeded.')
+          PY
+
+      - name: Upload JMeter HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jmeter-html-report
+          path: jmeter/report
+          if-no-files-found: warn
+
+      - name: Upload JMeter raw results (JTL)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jmeter-results-jtl
+          path: jmeter/results.jtl
+          if-no-files-found: warn
