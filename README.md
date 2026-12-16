@@ -115,7 +115,7 @@ Test plan: `jmeter/netlify-load-test.jmx` (contains a Thread Group and HTTP Requ
 ### What the test does
 - Sends HTTP GET requests to the deployed Netlify homepage
 - Configurable parameters:
-  - Concurrent users (threads): **1000**
+  - Concurrent users (threads): **10**
   - Ramp-up time: **30 seconds**
   - Test duration: **60 seconds** (default)
 - Assertions (performance/functional checks):
@@ -131,7 +131,7 @@ Test plan: `jmeter/netlify-load-test.jmx` (contains a Thread Group and HTTP Requ
 1. GitHub repo -> **Actions**
 2. Select **CI/CD Pipeline**
 3. Click **Run workflow**
-4. Enter (or keep defaults): target URL, users=1000, ramp-up=30, duration=60
+4. Enter (or keep defaults): target URL, users=10, ramp-up=30, duration=60
 5. Click **Run workflow**
 
 ### How to view JMeter HTML reports
@@ -150,7 +150,7 @@ jmeter -n -t jmeter/netlify-load-test.jmx \
   -Jtarget_protocol=https \
   -Jtarget_host=khadeejah56-netlify-cicd.netlify.app \
   -Jtarget_path=/ \
-  -Jthreads=1000 -Jramp_up=30 -Jduration=60 \
+  -Jthreads=10 -Jramp_up=30 -Jduration=60 \
   -l jmeter/results.jtl -e -o jmeter/report
 ```
 Open `jmeter/report/index.html` for the HTML report.

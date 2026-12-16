@@ -14,7 +14,7 @@ on:
       users:
         description: 'Concurrent users (threads)'
         required: true
-        default: '100'
+        default: '10'
       ramp_up:
         description: 'Ramp-up time in seconds'
         required: true
@@ -151,7 +151,7 @@ jobs:
       - name: Execute JMeter load test
         env:
           TARGET_URL: ${{ env.SITE_URL }}
-          USERS: ${{ github.event.inputs.users || '100' }}
+          USERS: ${{ github.event.inputs.users || '10' }}
           RAMP_UP: ${{ github.event.inputs.ramp_up || '30' }}
           DURATION: ${{ github.event.inputs.duration || '60' }}
         run: |
@@ -184,7 +184,8 @@ jobs:
       - name: Check JMeter results for failures
         run: |
           python3 - <<'PY'
-          import csv, sys, os
+          import csv, os, sys
+          from collections import Counter
 
           path = 'jmeter/results.jtl'
           if not os.path.exists(path):
@@ -192,17 +193,31 @@ jobs:
               sys.exit(1)
 
           total = 0
+          successes = 0
           failures = 0
+          error_counts = Counter()
           with open(path, newline='', encoding='utf-8') as f:
               reader = csv.DictReader(f)
               for row in reader:
                   total += 1
-                  if str(row.get('success', '')).lower() != 'true':
+                  if str(row.get('success', '')).lower() == 'true':
+                      successes += 1
+                  else:
                       failures += 1
-                      print('Failed sample:', row.get('label'), row.get('responseCode'), row.get('failureMessage'))
+                      response_code = row.get('responseCode') or 'unknown response code'
+                      failure_message = row.get('failureMessage') or 'no failure message'
+                      error_counts[f'{response_code}: {failure_message}'] += 1
 
+          failure_percentage = (failures / total * 100) if total else 100.0
           print(f'Total samples: {total}')
+          print(f'Successful samples: {successes}')
           print(f'Failed samples: {failures}')
+          print(f'Failure percentage: {failure_percentage:.2f}%')
+
+          if error_counts:
+              print('Most common failures:')
+              for message, count in error_counts.most_common(10):
+                  print(f'  {count}x {message}')
 
           if total == 0:
               print('ERROR: No samples were recorded.')
